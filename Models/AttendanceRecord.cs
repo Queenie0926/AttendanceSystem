@@ -41,6 +41,7 @@
 
     public class DtrEntry
     {
+        public Guid StaffId { get; set; }
         public string StaffName { get; set; } = "";
         public DateTime Date { get; set; }
         public string TimeIn { get; set; } = "--";

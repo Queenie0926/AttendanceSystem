@@ -1,6 +1,7 @@
 <UserControl x:Class="Attendance_System.Views.ShiftSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="clr-namespace:Attendance_System.Helpers">
 
     <Grid>
         <Grid.RowDefinitions>
@@ -14,87 +15,91 @@
             
         </StackPanel>
 
-        <Border Grid.Row="1" Style="{StaticResource CardStyle}" MaxWidth="760" HorizontalAlignment="Left">
-            <StackPanel>
-                <TextBlock Text="Daily schedule" Style="{StaticResource SectionTitleStyle}"/>
-                <TextBlock Text="Times are Philippine Standard Time." Style="{StaticResource HelpTextStyle}" Margin="0,2,0,20"/>
+        <ScrollViewer Grid.Row="1" Grid.RowSpan="2" Focusable="False"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Margin="-24,-12,-24,-24">
+            <h:SoftBorder Style="{StaticResource CardStyle}" MaxWidth="808" Margin="24,12,24,24" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="Daily schedule" Style="{StaticResource SectionTitleStyle}"/>
+                    <TextBlock Text="Times are Philippine Standard Time." Style="{StaticResource HelpTextStyle}" Margin="0,2,0,20"/>
 
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="18"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="16"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="16"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="18"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Row="0" Grid.Column="0">
-                        <TextBlock Text="Shift start" Style="{StaticResource FieldLabelStyle}"/>
-                        <ComboBox x:Name="CmbShiftStart" Style="{StaticResource ModernComboBoxStyle}"
-                                  DisplayMemberPath="Label" MaxDropDownHeight="280" SelectionChanged="Time_SelectionChanged"/>
-                        <TextBlock Text="When the workday officially begins." Style="{StaticResource HelpTextStyle}"
-                                   TextWrapping="Wrap" Margin="0,6,0,0"/>
-                    </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="0">
+                            <TextBlock x:Name="LblShiftStart" Text="Shift start" Style="{StaticResource FieldLabelStyle}"/>
+                            <ComboBox x:Name="CmbShiftStart" AutomationProperties.LabeledBy="{Binding ElementName=LblShiftStart}" Style="{StaticResource ModernComboBoxStyle}"
+                                      DisplayMemberPath="Label" MaxDropDownHeight="280" SelectionChanged="Time_SelectionChanged"/>
+                            <TextBlock Text="When the workday officially begins." Style="{StaticResource HelpTextStyle}"
+                                       TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
 
-                    <StackPanel Grid.Row="0" Grid.Column="2">
-                        <TextBlock Text="Late after" Style="{StaticResource FieldLabelStyle}"/>
-                        <ComboBox x:Name="CmbLateCutoff" Style="{StaticResource ModernComboBoxStyle}"
-                                  DisplayMemberPath="Label" MaxDropDownHeight="280" SelectionChanged="Time_SelectionChanged"/>
-                        <TextBlock Text="A TIME-IN after this is labelled Late." Style="{StaticResource HelpTextStyle}"
-                                   TextWrapping="Wrap" Margin="0,6,0,0"/>
-                    </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="2">
+                            <TextBlock x:Name="LblLateCutoff" Text="Late after" Style="{StaticResource FieldLabelStyle}"/>
+                            <ComboBox x:Name="CmbLateCutoff" AutomationProperties.LabeledBy="{Binding ElementName=LblLateCutoff}" Style="{StaticResource ModernComboBoxStyle}"
+                                      DisplayMemberPath="Label" MaxDropDownHeight="280" SelectionChanged="Time_SelectionChanged"/>
+                            <TextBlock Text="A TIME-IN after this is labelled Late." Style="{StaticResource HelpTextStyle}"
+                                       TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
 
-                    <StackPanel Grid.Row="0" Grid.Column="4">
-                        <TextBlock Text="Absent after" Style="{StaticResource FieldLabelStyle}"/>
-                        <ComboBox x:Name="CmbAbsentCutoff" Style="{StaticResource ModernComboBoxStyle}"
-                                  DisplayMemberPath="Label" MaxDropDownHeight="280" SelectionChanged="Time_SelectionChanged"/>
-                        <TextBlock Text="A TIME-IN after this marks the day Absent."
-                                   Style="{StaticResource HelpTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                    </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="4">
+                            <TextBlock x:Name="LblAbsentCutoff" Text="Absent after" Style="{StaticResource FieldLabelStyle}"/>
+                            <ComboBox x:Name="CmbAbsentCutoff" AutomationProperties.LabeledBy="{Binding ElementName=LblAbsentCutoff}" Style="{StaticResource ModernComboBoxStyle}"
+                                      DisplayMemberPath="Label" MaxDropDownHeight="280" SelectionChanged="Time_SelectionChanged"/>
+                            <TextBlock Text="A TIME-IN after this marks the day Absent."
+                                       Style="{StaticResource HelpTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
 
-                    <StackPanel Grid.Row="2" Grid.Column="0">
-                        <TextBlock Text="Shift end" Style="{StaticResource FieldLabelStyle}"/>
-                        <ComboBox x:Name="CmbShiftEnd" Style="{StaticResource ModernComboBoxStyle}"
-                                  DisplayMemberPath="Label" MaxDropDownHeight="280" SelectionChanged="Time_SelectionChanged"/>
-                        <TextBlock Text="A TIME-OUT after this earns overtime; before it, undertime."
-                                   Style="{StaticResource HelpTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                    </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="0">
+                            <TextBlock x:Name="LblShiftEnd" Text="Shift end" Style="{StaticResource FieldLabelStyle}"/>
+                            <ComboBox x:Name="CmbShiftEnd" AutomationProperties.LabeledBy="{Binding ElementName=LblShiftEnd}" Style="{StaticResource ModernComboBoxStyle}"
+                                      DisplayMemberPath="Label" MaxDropDownHeight="280" SelectionChanged="Time_SelectionChanged"/>
+                            <TextBlock Text="A TIME-OUT after this earns overtime; before it, undertime."
+                                       Style="{StaticResource HelpTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
 
-                    <StackPanel Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="3" VerticalAlignment="Center">
-                        <TextBlock Text="Workdays" Style="{StaticResource FieldLabelStyle}"/>
-                        <TextBlock Text="Monday to Friday. Saturday and Sunday are rest days: late and absent are never flagged, and every hour worked counts as overtime."
-                                   Style="{StaticResource HelpTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                    </StackPanel>
-                </Grid>
+                        <StackPanel Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="3" VerticalAlignment="Center">
+                            <TextBlock Text="Workdays" Style="{StaticResource FieldLabelStyle}"/>
+                            <TextBlock Text="Monday to Friday. Saturday and Sunday are rest days: late and absent are never flagged, and every hour worked counts as overtime."
+                                       Style="{StaticResource HelpTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Grid>
 
-                <!-- Plain-language preview of the rules being saved -->
-                <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="{StaticResource RadiusControl}"
-                        Padding="14,12" Margin="0,22,0,0">
-                    <TextBlock x:Name="TxtSummary" TextWrapping="Wrap" FontSize="{StaticResource FontSizeBody}"
-                               Foreground="{StaticResource TextPrimaryBrush}"/>
-                </Border>
+                    <!-- Plain-language preview of the rules being saved -->
+                    <h:SoftBorder Style="{StaticResource WellStyle}" Background="{DynamicResource AccentSoftBrush}"
+                                  Padding="18,16" Margin="0,22,0,0">
+                        <TextBlock x:Name="TxtSummary" TextWrapping="Wrap" FontSize="{StaticResource FontSizeBody}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    </h:SoftBorder>
 
-                <Border Style="{StaticResource SectionDividerStyle}"/>
+                    <Border Style="{StaticResource SectionDividerStyle}"/>
 
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="StatusText" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
-                               FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource TextSecondaryBrush}"/>
-                    <Button x:Name="BtnRevert" Grid.Column="1" Content="Discard changes" Style="{StaticResource SubtleButtonStyle}"
-                            Margin="0,0,8,0" IsEnabled="False" Click="Revert_Click"/>
-                    <Button x:Name="BtnSave" Grid.Column="2" Content="Save settings" Style="{StaticResource PrimaryButtonStyle}"
-                            IsEnabled="False" Click="Save_Click"/>
-                </Grid>
-            </StackPanel>
-        </Border>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="StatusText" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <Button x:Name="BtnRevert" Grid.Column="1" Content="Discard changes" Style="{StaticResource SubtleButtonStyle}"
+                                Margin="0,0,8,0" IsEnabled="False" Click="Revert_Click"/>
+                        <Button x:Name="BtnSave" Grid.Column="2" Content="Save settings" Style="{StaticResource PrimaryButtonStyle}"
+                                IsEnabled="False" Click="Save_Click"/>
+                    </Grid>
+                </StackPanel>
+            </h:SoftBorder>
+        </ScrollViewer>
     </Grid>
 </UserControl>

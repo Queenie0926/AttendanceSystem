@@ -74,7 +74,6 @@ namespace Attendance_System
             LblShift.Visibility = visibility;
             LblUsers.Visibility = visibility;
             BrandText.Visibility = visibility;
-            NavHeading.Visibility = visibility;
         }
 
         private void NavButton_Click(object sender, RoutedEventArgs e)

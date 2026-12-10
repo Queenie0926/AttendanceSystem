@@ -9,10 +9,13 @@ namespace Attendance_System.Views
     {
         // Suppresses reloads while Reset clears several filters at once.
         private bool _suspendReload = true;
+        // Only the newest request may update the screen.
+        private int _request;
 
         public LogsView()
         {
             InitializeComponent();
+            State.Retry += async (s, e) => await ApplyFiltersAsync();
             Loaded += async (s, e) =>
             {
                 _suspendReload = false;
@@ -22,19 +25,27 @@ namespace Attendance_System.Views
 
         private async Task LoadLogsAsync(DateTime? from, DateTime? to, string? staffFilter, string? statusFilter)
         {
-            LoadingText.Visibility = Visibility.Visible;
+            int request = ++_request;
+            LogsGrid.ItemsSource = null;
+            CountChip.Visibility = Visibility.Collapsed;
+            State.ShowLoading("Loading attendance logs…");
+
             try
             {
-                LogsGrid.ItemsSource = await SupabaseService.Instance.GetAttendanceEventsAsync(from, to, staffFilter, statusFilter);
+                var logs = await SupabaseService.Instance.GetAttendanceEventsAsync(from, to, staffFilter, statusFilter);
+                if (request != _request) return;
+
+                LogsGrid.ItemsSource = logs;
+                CountChip.Visibility = Visibility.Visible;
+                if (logs.Count == 0)
+                    State.ShowMessage("No attendance events", "Taps verified on the terminal will show up here. Try widening the date range.");
+                else
+                    State.Hide();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Couldn't load attendance logs:\n{ex.Message}", "Error",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            finally
-            {
-                LoadingText.Visibility = Visibility.Collapsed;
+                if (request != _request) return;
+                State.ShowError("Couldn't load attendance logs", ex.Message);
             }
         }
 

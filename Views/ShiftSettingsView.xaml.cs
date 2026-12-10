@@ -115,7 +115,7 @@ namespace Attendance_System.Views
             TxtSummary.Text = error ?? $"Mon-Fri, {Fmt(v.Start)} to {Fmt(v.End)}. A TIME-IN after {Fmt(v.Late)} is marked Late, " +
                                        $"and after {Fmt(v.Absent)} the day counts as Absent. A TIME-OUT past {Fmt(v.End)} earns " +
                                        $"overtime; earlier is undertime. Sat and Sun are rest days - all hours are overtime.";
-            TxtSummary.Foreground = (Brush)FindResource(error is null ? "TextPrimaryBrush" : "DangerBrush");
+            TxtSummary.SetResourceReference(TextBlock.ForegroundProperty, error is null ? "TextPrimaryBrush" : "DangerBrush");
 
             BtnSave.IsEnabled = dirty && error is null;
             BtnRevert.IsEnabled = dirty;
@@ -160,7 +160,7 @@ namespace Attendance_System.Views
         private void SetStatus(string message, StatusKind kind)
         {
             StatusText.Text = message;
-            StatusText.Foreground = (Brush)FindResource(kind switch
+            StatusText.SetResourceReference(TextBlock.ForegroundProperty, kind switch
             {
                 StatusKind.Success => "SuccessBrush",
                 StatusKind.Error => "DangerBrush",

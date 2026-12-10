@@ -15,17 +15,27 @@
     -->
 
     <!-- Canvas & surfaces -->
-    <SolidColorBrush x:Key="CanvasBrush"       Color="#F7F2EC"/>
-    <SolidColorBrush x:Key="SurfaceBrush"      Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#FAF6F1"/>
-    <SolidColorBrush x:Key="InputBrush"        Color="#F7F2EC"/>
-    <SolidColorBrush x:Key="BorderBrush"       Color="#EFE7DD"/>
-    <SolidColorBrush x:Key="BorderStrongBrush" Color="#DDD0C0"/>
+    <SolidColorBrush x:Key="CanvasBrush"       Color="#F3ECE4"/>
+    <SolidColorBrush x:Key="SurfaceBrush"      Color="#F3ECE4"/>
+    <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#F9F5F0"/>
+    <SolidColorBrush x:Key="InputBrush"        Color="#EEE5DB"/>
+    <SolidColorBrush x:Key="BorderBrush"       Color="#E3D7C9"/>
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#CDBBA9"/>
+
+    <!-- Neumorphic shadow pairs (see Helpers/SoftBorder.cs). The alpha sets the strength. -->
+    <SolidColorBrush x:Key="ShadowDarkBrush"         Color="#73A98D72"/>
+    <SolidColorBrush x:Key="ShadowLightBrush"        Color="#A6FFFFFF"/>
+    <SolidColorBrush x:Key="ShellShadowDarkBrush"    Color="#B3140204"/>
+    <SolidColorBrush x:Key="ShellShadowLightBrush"   Color="#668A3540"/>
+    <SolidColorBrush x:Key="PrimaryShadowDarkBrush"  Color="#80701512"/>
+    <SolidColorBrush x:Key="PrimaryShadowLightBrush" Color="#73FFFFFF"/>
+    <!-- Hairline that keeps raised and inset shapes legible; solid in High Contrast. -->
+    <SolidColorBrush x:Key="EdgeBrush"               Color="#59FFFFFF"/>
 
     <!-- Text -->
     <SolidColorBrush x:Key="TextPrimaryBrush"   Color="#450E15"/>
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#6B4A45"/>
-    <SolidColorBrush x:Key="TextMutedBrush"     Color="#957A72"/>
+    <SolidColorBrush x:Key="TextMutedBrush"     Color="#735750"/>
 
     <!-- Primary actions (Ginshu) -->
     <SolidColorBrush x:Key="PrimaryBrush"        Color="#BC2D29"/>
@@ -40,7 +50,7 @@
 
     <!-- Shell (Rum Chocolate) -->
     <SolidColorBrush x:Key="SidebarBrush"          Color="#450E15"/>
-    <SolidColorBrush x:Key="SidebarHoverBrush"     Color="#5A1A20"/>
+    <SolidColorBrush x:Key="SidebarHoverBrush"     Color="#4E131A"/>
     <SolidColorBrush x:Key="SidebarBorderBrush"    Color="#62222A"/>
     <SolidColorBrush x:Key="SidebarTextBrush"      Color="#F5E9CE"/>
     <SolidColorBrush x:Key="SidebarMutedTextBrush" Color="#C4A89A"/>
@@ -55,6 +65,29 @@
     <SolidColorBrush x:Key="NeutralBrush"     Color="#432E6F"/>
     <SolidColorBrush x:Key="NeutralSoftBrush" Color="#ECE8F3"/>
 
+    <!-- Roles that need their own High Contrast colour (see HighContrast.xaml) -->
+    <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="OnDangerBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="OnAvatarBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="DisabledTextBrush" Color="#735750"/>
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#DDCEBE"/>
+    <SolidColorBrush x:Key="PressedFillBrush" Color="#EAE0D5"/>
+    <SolidColorBrush x:Key="SoftTextBrush" Color="#9A2320"/>
+    <SolidColorBrush x:Key="ActionTextBrush" Color="#BC2D29"/>
+    <SolidColorBrush x:Key="NavActiveBackBrush" Color="#3C0B11"/>
+    <SolidColorBrush x:Key="NavActiveTextBrush" Color="#FFA102"/>
+    <SolidColorBrush x:Key="InitialsTextBrush" Color="#FFA102"/>
+    <SolidColorBrush x:Key="RowSelectedBorderBrush" Color="#E3D7C9"/>
+    <SolidColorBrush x:Key="HoverBorderBrush" Color="Transparent"/>
+    <SolidColorBrush x:Key="OutlineBrush" Color="Transparent"/>
+    <SolidColorBrush x:Key="Avatar0Brush" Color="#BC2D29"/>
+    <SolidColorBrush x:Key="Avatar1Brush" Color="#432E6F"/>
+    <SolidColorBrush x:Key="Avatar2Brush" Color="#9A2320"/>
+    <SolidColorBrush x:Key="Avatar3Brush" Color="#6B4A45"/>
+    <SolidColorBrush x:Key="Avatar4Brush" Color="#C2461F"/>
+    <Thickness x:Key="RowSelectedThickness">0,0,0,1</Thickness>
+    <Thickness x:Key="OutlineThickness">0</Thickness>
+
     <!-- Typography: Segoe UI Variable is native on Windows 11 -->
     <FontFamily x:Key="FontFamilyDisplay">Segoe UI Variable Display, Segoe UI</FontFamily>
     <FontFamily x:Key="FontFamilyBase">Segoe UI Variable Text, Segoe UI</FontFamily>
@@ -66,8 +99,8 @@
     <sys:Double x:Key="FontSizePage">26</sys:Double>
 
     <!-- Geometry -->
-    <CornerRadius x:Key="RadiusControl">10</CornerRadius>
-    <CornerRadius x:Key="RadiusCard">18</CornerRadius>
+    <CornerRadius x:Key="RadiusControl">12</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">20</CornerRadius>
     <CornerRadius x:Key="RadiusBadge">11</CornerRadius>
     <sys:Double x:Key="ControlHeight">40</sys:Double>
 
@@ -75,9 +108,7 @@
     <h:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility"/>
     <h:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
     <h:NullToVisibilityConverter x:Key="NullToVisibility"/>
-    <h:StatusBadgeBrushConverter x:Key="StatusBadgeFill" Foreground="False"/>
-    <h:StatusBadgeBrushConverter x:Key="StatusBadgeText" Foreground="True"/>
     <h:InitialsConverter x:Key="Initials"/>
-    <h:AvatarBrushConverter x:Key="AvatarBrush"/>
+    <h:AvatarIndexConverter x:Key="AvatarIndex"/>
 
 </ResourceDictionary>

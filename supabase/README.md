@@ -55,7 +55,12 @@ Headers: `x-device-key: <DEVICE_API_KEY>`
 { "rfid_uid": "A1B2C3D4", "otp": "123456" }
 ```
 Responses: `{"status":"success","event_type":"TIME-IN","staff_name":"...","is_late":false}` ·
-`{"status":"expired"}` · `{"status":"invalid"}` · `{"status":"unregistered"}`
+`{"status":"expired"}` · `{"status":"invalid","attempts_left":2}` · `{"status":"unregistered"}`
+
+Each OTP allows 3 wrong codes. While `attempts_left` is above 0 the same code
+can be re-entered until it expires; at 0 it is retired and the staff member
+must tap again. A TIME-IN left open from an earlier day (Asia/Manila) is not
+carried over: the first tap of a new day is a TIME-IN.
 
 ## Desktop app admin account
 

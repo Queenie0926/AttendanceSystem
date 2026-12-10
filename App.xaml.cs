@@ -11,6 +11,7 @@ namespace Attendance_System
         {
             base.OnStartup(e);
             ClickAwayFocus.Register();
+            ThemeManager.Register();
 
             try
             {

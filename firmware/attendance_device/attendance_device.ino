@@ -54,6 +54,7 @@ MFRC522 rfid(RC522_SS_PIN, RC522_RST_PIN);
 #define SCREEN_ADDRESS_ALT 0x3D   // some SSD1306 modules ship on this address
 bool displayReady = false;
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+#include "oled_ui.h"  // all screens and the standby animation
 
 // --- DS3231 RTC (I2C, shares bus with OLED) ---
 RTC_DS3231 rtc;
@@ -125,7 +126,7 @@ Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 
 // ---------- TYPES (declared before first use) ----------
 struct ScanResult   { String status; String staffName; int waitSeconds; };
-struct VerifyResult { String status; String staffName; String eventType; bool isLate; String expected; };
+struct VerifyResult { String status; String staffName; String eventType; bool isLate; String expected; int attemptsLeft; };
 
 // ---------- STATE ----------
 // STATE_ prefix: the Keypad library declares a global enum with IDLE in it
@@ -141,8 +142,6 @@ const unsigned long OTP_TIMEOUT_MS = 90000; // matches send-otp's OTP_EXPIRY_SEC
 // ---------- FORWARD DECLARATIONS ----------
 ScanResult   requestOtp(String uid);
 VerifyResult verifyOtp(String uid, String otp, String action);
-void showMessage(String line1, String line2);
-void showMessage3(String line1, String line2, String line3);
 void beep(int times, int durationMs);
 void playVoice(uint8_t clip);
 void feedback(int beeps, int beepMs, uint8_t clip);
@@ -174,11 +173,11 @@ void setup() {
     // Draw something immediately: if setup() dies later (a brownout during
     // audio or Wi-Fi init), a blank screen and a working screen look
     // identical. This proves the panel is alive before that can happen.
-    showMessage("Starting up...", "");
+    showScreen(ICON_WAIT, "ATTENDANCE", "Starting up...", "");
   } else {
     // Do NOT hang here: the reader, keypad and audio work fine without a
     // screen, and a dead OLED should not take the whole device down.
-    // showMessage() mirrors to serial, so the flow stays debuggable.
+    // Every screen mirrors to serial, so the flow stays debuggable.
     Serial.println(F("SSD1306 not found at 0x3C or 0x3D - running without a display."));
     Serial.println(F("Check SDA=21, SCL=22, 3.3V, GND. Run firmware/i2c_scanner to list the bus."));
   }
@@ -206,7 +205,7 @@ void setup() {
   initAudio();
   connectWiFi();
   syncRtcFromNtp();
-  showMessage("Ready.", "Tap your ID.");
+  showStandby();
 }
 
 void initAudio() {
@@ -280,7 +279,7 @@ void waitForFeedback(unsigned long minMs) {
 }
 
 void connectWiFi() {
-  showMessage("Connecting", "to Wi-Fi...");
+  showScreen(ICON_WAIT, "PLEASE WAIT", "Connecting to Wi-Fi...", "");
 
   WiFi.mode(WIFI_STA);
 
@@ -315,8 +314,9 @@ void ensureWiFi() {
 }
 
 void syncRtcFromNtp() {
-  if (WiFi.status() != WL_CONNECTED) return;
+  // Started even without Wi-Fi: SNTP keeps retrying and syncs once connected.
   configTime(8 * 3600, 0, "pool.ntp.org", "time.nist.gov"); // GMT+8, Asia/Manila
+  if (WiFi.status() != WL_CONNECTED) return;
   struct tm timeinfo;
   if (getLocalTime(&timeinfo, 5000)) {
     rtc.adjust(DateTime(timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday,
@@ -377,7 +377,10 @@ void loop() {
 }
 
 void handleIdle() {
-  if (!rfid.PICC_IsNewCardPresent()) return;
+  if (!rfid.PICC_IsNewCardPresent()) {
+    animateStandby();
+    return;
+  }
   if (!rfid.PICC_ReadCardSerial()) return;
 
   uint8_t uidLength = rfid.uid.size;
@@ -390,7 +393,7 @@ void handleIdle() {
 
   // Short confirm beep the instant the card reads, then the prompt clip.
   feedback(1, 80, VOICE_CARD_DETECTED);
-  showMessage("Reading card...", "");
+  showScreen(ICON_CARD, "CARD DETECTED", "Reading card...", "");
   ScanResult result = requestOtp(uid);
 
   if (result.status == "sent") {
@@ -402,30 +405,32 @@ void handleIdle() {
     otpBuffer = "";
     otpStartTime = millis();
     state = STATE_AWAITING_OTP;
-    showMessage("Hi " + result.staffName + "!", "Enter emailed code:");
+    showScreen(ICON_KEY, "ENTER CODE", "Hi " + result.staffName + "!", "Enter emailed code");
   } else if (result.status == "cooldown") {
     feedback(1, 150, VOICE_NONE);
-    showMessage("Please wait", String(result.waitSeconds) + "s and retap");
+    showScreen(ICON_WAIT, "PLEASE WAIT", String(result.waitSeconds) + "s", "then tap again");
     waitForFeedback(2000);
-    showMessage("Ready.", "Tap your ID.");
+    showStandby();
   } else if (result.status == "unregistered") {
     feedback(3, 100, VOICE_UNREGISTERED);
-    showMessage("Card not", "registered.");
+    showScreen(ICON_ERROR, "UNKNOWN CARD", "Card not registered.", "");
     waitForFeedback(2000);
-    showMessage("Ready.", "Tap your ID.");
+    showStandby();
   } else {
     feedback(2, 150, VOICE_NONE);
-    showMessage("Connection", "error. Retry.");
+    showScreen(ICON_ERROR, "NO CONNECTION", "Connection error.", "Please try again");
     waitForFeedback(2000);
-    showMessage("Ready.", "Tap your ID.");
+    showStandby();
   }
 }
 
 void handleAwaitingOtp() {
   if (millis() - otpStartTime > OTP_TIMEOUT_MS) {
+    digitalWrite(RED_LED_PIN, HIGH);
     feedback(2, 150, VOICE_OTP_EXPIRED);
-    showMessage("Code expired.", "Please tap again.");
+    showScreen(ICON_ERROR, "CODE EXPIRED", "Please tap again.", "");
     waitForFeedback(2000);
+    digitalWrite(RED_LED_PIN, LOW);
     resetToIdle();
     return;
   }
@@ -435,7 +440,7 @@ void handleAwaitingOtp() {
   beep(1, 40); // short click so every key press is confirmed
 
   if (key == '*') {
-    showMessage("Cancelled.", "Tap your ID.");
+    showScreen(ICON_ERROR, "CANCELLED", "Tap your ID.", "");
     delay(1500);
     resetToIdle();
     return;
@@ -443,23 +448,23 @@ void handleAwaitingOtp() {
 
   if (isDigit(key) && otpBuffer.length() < 6) {
     otpBuffer += key;
-    String masked = "";
-    for (unsigned i = 0; i < otpBuffer.length(); i++) masked += "*";
-    showMessage("Code: " + masked, "# to confirm");
+    showCodeEntry(otpBuffer.length(), "");
   }
 
   bool shouldConfirm = (key == '#' && otpBuffer.length() > 0) || otpBuffer.length() == 6;
   if (shouldConfirm) {
     state = STATE_AWAITING_ACTION;
-    showMessage("Press TIME IN", "or TIME OUT");
+    showActionChoice();
   }
 }
 
 void handleAwaitingAction() {
   if (millis() - otpStartTime > OTP_TIMEOUT_MS) {
+    digitalWrite(RED_LED_PIN, HIGH);
     feedback(2, 150, VOICE_OTP_EXPIRED);
-    showMessage("Code expired.", "Please tap again.");
+    showScreen(ICON_ERROR, "CODE EXPIRED", "Please tap again.", "");
     waitForFeedback(2000);
+    digitalWrite(RED_LED_PIN, LOW);
     resetToIdle();
     return;
   }
@@ -474,36 +479,48 @@ void handleAwaitingAction() {
   }
   if (action == "") return;
 
-  showMessage("Verifying...", "");
+  showScreen(ICON_WAIT, "PLEASE WAIT", "Verifying code...", "");
   VerifyResult result = verifyOtp(currentUid, otpBuffer, action);
 
   if (result.status == "success") {
     digitalWrite(GREEN_LED_PIN, HIGH);
     feedback(1, 200, result.eventType == "TIME-OUT" ? VOICE_TIME_OUT_OK : VOICE_TIME_IN_OK);
     String lateNote = result.isLate ? " (LATE)" : "";
-    showMessage3(result.staffName, result.eventType + lateNote, formatTimestamp());
+    showScreen(ICON_OK, result.eventType + lateNote, result.staffName, formatTimestamp());
     waitForFeedback(3000);
     digitalWrite(GREEN_LED_PIN, LOW);
     waitForButtonRelease();
     resetToIdle();
   } else if (result.status == "wrong_action") {
     feedback(2, 100, VOICE_NONE);
-    showMessage("Wrong button.", "Press " + result.expected + " instead");
+    showScreen(ICON_ERROR, "WRONG BUTTON", "Press " + result.expected, "instead");
     waitForFeedback(2000);
-    showMessage("Press TIME IN", "or TIME OUT"); // stay here, OTP still valid
+    showActionChoice(); // stay here, OTP still valid
     waitForButtonRelease();
   } else if (result.status == "expired") {
     digitalWrite(RED_LED_PIN, HIGH);
     feedback(2, 100, VOICE_OTP_EXPIRED);
-    showMessage("Code expired.", "Tap your ID again.");
+    showScreen(ICON_ERROR, "CODE EXPIRED", "Please tap again.", "");
     waitForFeedback(2000);
     digitalWrite(RED_LED_PIN, LOW);
     waitForButtonRelease();
     resetToIdle();
-  } else if (result.status == "invalid") {
+  } else if (result.status == "invalid" && result.attemptsLeft > 0) {
+    // Wrong code with tries remaining: same OTP, same expiry timer.
     digitalWrite(RED_LED_PIN, HIGH);
     feedback(3, 100, VOICE_WRONG_OTP);
-    showMessage("Invalid code.", "Tap your ID again.");
+    showScreen(ICON_ERROR, "WRONG CODE", "Please try again.", "Tries left: " + String(result.attemptsLeft));
+    waitForFeedback(2000);
+    digitalWrite(RED_LED_PIN, LOW);
+    waitForButtonRelease();
+    otpBuffer = "";
+    state = STATE_AWAITING_OTP;
+    showCodeEntry(0, "Tries left: " + String(result.attemptsLeft));
+  } else if (result.status == "invalid") {
+    // Out of tries (or no live code): the server has retired the OTP.
+    digitalWrite(RED_LED_PIN, HIGH);
+    feedback(5, 100, VOICE_OTP_EXPIRED);
+    showScreen(ICON_ERROR, "INVALID CODE", "Tap your ID again.", "");
     waitForFeedback(2000);
     digitalWrite(RED_LED_PIN, LOW);
     waitForButtonRelease();
@@ -511,7 +528,7 @@ void handleAwaitingAction() {
   } else {
     digitalWrite(RED_LED_PIN, HIGH);
     feedback(2, 150, VOICE_NONE);
-    showMessage("Connection", "error. Retry.");
+    showScreen(ICON_ERROR, "NO CONNECTION", "Connection error.", "Please try again");
     waitForFeedback(2000);
     digitalWrite(RED_LED_PIN, LOW);
     waitForButtonRelease();
@@ -528,7 +545,7 @@ void resetToIdle() {
   state = STATE_IDLE;
   currentUid = "";
   otpBuffer = "";
-  showMessage("Ready.", "Tap your ID.");
+  showStandby();
 }
 
 // ---------- API CALLS ----------
@@ -564,7 +581,7 @@ ScanResult requestOtp(String uid) {
 }
 
 VerifyResult verifyOtp(String uid, String otp, String action) {
-  VerifyResult result = { "error", "", "", false, "" };
+  VerifyResult result = { "error", "", "", false, "", 0 };
   ensureWiFi();
   if (WiFi.status() != WL_CONNECTED) return result;
 
@@ -593,6 +610,9 @@ VerifyResult verifyOtp(String uid, String otp, String action) {
         result.eventType = res["event_type"].as<String>();
         result.isLate = res["is_late"] | false;
       }
+      if (result.status == "invalid") {
+        result.attemptsLeft = res["attempts_left"] | 0;
+      }
       if (result.status == "wrong_action") {
         result.expected = res["expected"].as<String>();
       }
@@ -613,8 +633,36 @@ String bytesToHexString(uint8_t* bytes, uint8_t length) {
   return hex;
 }
 
+// The ESP32's NTP-synced clock comes first. The DS3231 is only the fallback:
+// when its I2C read fails, RTClib returns garbage such as minute 162.
+bool readClock(DateTime& now) {
+  struct tm t;
+  if (getLocalTime(&t, 10)) {
+    now = DateTime(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                   t.tm_hour, t.tm_min, t.tm_sec);
+    return true;
+  }
+  now = rtc.now();
+  return now.isValid();
+}
+
+// Short clock for the standby screen; empty when the time is unknown.
+String formatClock() {
+  DateTime now;
+  if (!readClock(now)) return "";
+  int hour12 = now.hour() % 12;
+  if (hour12 == 0) hour12 = 12;
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%02d:%02d %s", hour12, now.minute(), now.hour() < 12 ? "AM" : "PM");
+  return String(buf);
+}
+
 String formatTimestamp() {
-  DateTime now = rtc.now();
+  DateTime now;
+  if (!readClock(now)) {
+    Serial.println(F("DS3231 returned an invalid time - check wiring and battery."));
+    return "Time unavailable";
+  }
   const char* days[] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
   int hour12 = now.hour() % 12;
   if (hour12 == 0) hour12 = 12;
@@ -623,35 +671,6 @@ String formatTimestamp() {
   snprintf(buf, sizeof(buf), "%s %02d:%02d:%02d %s", days[now.dayOfTheWeek()],
            hour12, now.minute(), now.second(), ampm);
   return String(buf);
-}
-
-void showMessage(String line1, String line2) {
-  // Mirror to serial so the device stays debuggable with no screen attached.
-  Serial.println("[OLED] " + line1 + " | " + line2);
-  if (!displayReady) return;
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 10);
-  display.println(line1);
-  display.setCursor(0, 30);
-  display.println(line2);
-  display.display();
-}
-
-void showMessage3(String line1, String line2, String line3) {
-  Serial.println("[OLED] " + line1 + " | " + line2 + " | " + line3);
-  if (!displayReady) return;
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 5);
-  display.println(line1);
-  display.setCursor(0, 25);
-  display.println(line2);
-  display.setCursor(0, 45);
-  display.println(line3);
-  display.display();
 }
 
 void beep(int times, int durationMs) {

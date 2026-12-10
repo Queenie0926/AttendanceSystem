@@ -16,6 +16,8 @@ namespace Attendance_System.Views
 
         private readonly ObservableCollection<StaffRecord> _staff = new();
         private readonly ICollectionView _view;
+        private bool _loaded;      // true once the full list has arrived at least once
+        private bool _loading;
 
         public EnrollmentView()
         {
@@ -29,26 +31,39 @@ namespace Attendance_System.Views
                 .Concat(StaffOptions.ProgramsByDepartment.Values.SelectMany(p => p)).ToList();
             CmbProgramFilter.SelectedIndex = 0;
 
+            State.Retry += async (s, e) => await LoadStaffAsync();
             _staff.CollectionChanged += (s, e) => UpdateCount();
             Loaded += async (s, e) => await LoadStaffAsync();
         }
 
         private async Task LoadStaffAsync()
         {
+            if (_loading) return;
+            _loading = true;
+            SetStatus("", StatusKind.Info);
+            if (!_loaded) State.ShowLoading("Loading staff…");
+
             try
             {
-                SetStatus("Loading staff…", StatusKind.Info);
                 var staff = await SupabaseService.Instance.GetStaffAsync();
 
                 _staff.Clear();
                 foreach (var s in staff)
                     _staff.Add(s);
 
-                SetStatus("", StatusKind.Info);
+                _loaded = true;
+                UpdateCount();
             }
             catch (Exception ex)
             {
-                SetStatus($"Couldn't load staff: {ex.Message}", StatusKind.Error);
+                if (_loaded)
+                    SetStatus($"Couldn't refresh, so this is the last loaded list: {ex.Message}", StatusKind.Error);
+                else
+                    State.ShowError("Couldn't load staff", ex.Message);
+            }
+            finally
+            {
+                _loading = false;
             }
         }
 
@@ -81,22 +96,35 @@ namespace Attendance_System.Views
 
         private void UpdateCount()
         {
+            // Until the list has loaded, the panel shows loading or the error instead.
+            if (!_loaded) return;
+
             int shown = _view.Cast<object>().Count();
             TxtCount.Text = shown == _staff.Count ? $"{_staff.Count}" : $"{shown} of {_staff.Count}";
+            CountChip.Visibility = Visibility.Visible;
 
-            bool hasStaff = _staff.Count > 0;
-            TxtEmptyTitle.Text = hasStaff ? "No matching staff" : "No staff enrolled yet";
-            TxtEmptyHelp.Text = hasStaff
-                ? "Try a different search or program."
-                : "Select Enroll staff to register someone and link their RFID card.";
+            if (shown > 0)
+                State.Hide();
+            else if (_staff.Count > 0)
+                State.ShowMessage("No matching staff", "Try a different search or program.");
+            else
+                State.ShowMessage("No staff enrolled yet", "Select Enroll staff to register someone and link their RFID card.");
         }
 
         // ── Enroll / edit / remove ───────────────────────────────────────
 
-        private void EnrollButton_Click(object sender, RoutedEventArgs e)
+        private async void EnrollButton_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new StaffEditWindow(null, _staff) { Owner = Window.GetWindow(this) };
             if (dialog.ShowDialog() != true || dialog.Updated is null) return;
+
+            // If the list never loaded, adding one row would pass it off as the whole list.
+            if (!_loaded)
+            {
+                await LoadStaffAsync();
+                SetStatus($"{dialog.Updated.FullName} was enrolled.", StatusKind.Success);
+                return;
+            }
 
             _staff.Add(dialog.Updated);
             StaffGrid.SelectedItem = dialog.Updated;
@@ -186,7 +214,7 @@ namespace Attendance_System.Views
         {
             StatusText.Text = message;
             StatusText.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-            StatusText.Foreground = (Brush)FindResource(kind switch
+            StatusText.SetResourceReference(TextBlock.ForegroundProperty, kind switch
             {
                 StatusKind.Success => "SuccessBrush",
                 StatusKind.Error => "DangerBrush",

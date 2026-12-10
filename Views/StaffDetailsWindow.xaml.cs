@@ -1,9 +1,6 @@
 using Attendance_System.Models;
 using Attendance_System.Services;
-using System.Globalization;
 using System.Windows;
-using System.Windows.Data;
-using System.Windows.Media;
 
 namespace Attendance_System.Views
 {
@@ -39,11 +36,7 @@ namespace Attendance_System.Views
                     return;
                 }
 
-                // Same colours as the Attendance Logs status badges.
-                var fill = (IValueConverter)FindResource("StatusBadgeFill");
-                var text = (IValueConverter)FindResource("StatusBadgeText");
-                LastBadge.Background = (Brush)fill.Convert(last, typeof(Brush), null, CultureInfo.CurrentCulture);
-                TxtLastStatus.Foreground = (Brush)text.Convert(last, typeof(Brush), null, CultureInfo.CurrentCulture);
+                LastBadge.DataContext = last;   // StatusBadgeStyle picks the colours
                 TxtLastStatus.Text = last.StatusDisplay;
                 LastBadge.Visibility = Visibility.Visible;
                 TxtLastActivity.Text = $"{last.DateDisplay} · {last.TimeDisplay}";

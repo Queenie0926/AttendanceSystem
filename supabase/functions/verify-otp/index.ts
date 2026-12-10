@@ -21,6 +21,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { formatFullName } from "../_shared/staff.ts";
 
+const MAX_OTP_ATTEMPTS = 3; // wrong codes allowed before an OTP is retired
+const OTP_MISMATCH_DETAIL = "otp mismatch";
 const MAX_FAILED_ATTEMPTS = 3; // failed verifies within the window below
 const FAILED_WINDOW_MINUTES = 10;
 const SCHOOL_TIMEZONE = "Asia/Manila";
@@ -45,6 +47,16 @@ function isRestDayIn(timeZone: string): boolean {
     weekday: "short",
   }).format(new Date());
   return weekday === "Sat" || weekday === "Sun";
+}
+
+// Calendar date (YYYY-MM-DD) of an instant, as seen in the given timezone.
+function dateIn(timeZone: string, instant: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instant);
 }
 
 function toMinutes(hhmmss: string): number {
@@ -125,7 +137,7 @@ serve(async (req) => {
 
     const { data: token, error: tokenError } = await supabase
       .from("otp_tokens")
-      .select("id, otp_code, expires_at, is_used")
+      .select("id, otp_code, created_at, expires_at, is_used")
       .eq("staff_id", staffMember.id)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -135,7 +147,7 @@ serve(async (req) => {
     if (!token || token.is_used) {
       await logAudit(staffMember.id, rfid_uid, "invalid", "no active token");
       await flagIfTooManyFailures(staffMember.id, rfid_uid);
-      return json({ status: "invalid" });
+      return json({ status: "invalid", attempts_left: 0 });
     }
 
     if (new Date(token.expires_at).getTime() < Date.now()) {
@@ -144,25 +156,48 @@ serve(async (req) => {
     }
 
     if (token.otp_code !== otp) {
-      await logAudit(staffMember.id, rfid_uid, "invalid", "otp mismatch");
+      await logAudit(staffMember.id, rfid_uid, "invalid", OTP_MISMATCH_DETAIL);
       await flagIfTooManyFailures(staffMember.id, rfid_uid);
-      return json({ status: "invalid" });
+
+      // Wrong codes entered against this OTP, including the one just logged.
+      const { count, error: countError } = await supabase
+        .from("otp_audit_log")
+        .select("id", { count: "exact", head: true })
+        .eq("staff_id", staffMember.id)
+        .eq("action", "verify")
+        .eq("detail", OTP_MISMATCH_DETAIL)
+        .gte("created_at", token.created_at);
+      if (countError) throw countError;
+
+      const attemptsLeft = Math.max(0, MAX_OTP_ATTEMPTS - (count ?? 0));
+      if (attemptsLeft === 0) {
+        const { error: retireError } = await supabase
+          .from("otp_tokens")
+          .update({ is_used: true })
+          .eq("id", token.id);
+        if (retireError) throw retireError;
+      }
+      return json({ status: "invalid", attempts_left: attemptsLeft });
     }
 
     // Status-integrity check: the next event type is derived from the most
-    // recent row for this staff member — never decided by the ESP32.
+    // recent row for this staff member — never decided by the ESP32. Only a
+    // TIME-IN from today (school time) is still open: a forgotten TIME-OUT
+    // does not carry over, so the first tap of a new day is a TIME-IN.
     const { data: lastEvent } = await supabase
       .from("attendance_events")
-      .select("event_type")
+      .select("event_type, event_timestamp")
       .eq("staff_id", staffMember.id)
       .order("event_timestamp", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    const nextEventType: "TIME-IN" | "TIME-OUT" =
-      !lastEvent || lastEvent.event_type === "TIME-OUT"
-        ? "TIME-IN"
-        : "TIME-OUT";
+    const timedInToday = lastEvent?.event_type === "TIME-IN" &&
+      dateIn(SCHOOL_TIMEZONE, new Date(lastEvent.event_timestamp)) ===
+        dateIn(SCHOOL_TIMEZONE, new Date());
+    const nextEventType: "TIME-IN" | "TIME-OUT" = timedInToday
+      ? "TIME-OUT"
+      : "TIME-IN";
 
     // The device tells us which button was pressed. The server still decides
     // the event type above — this only checks the two agree, so the staff

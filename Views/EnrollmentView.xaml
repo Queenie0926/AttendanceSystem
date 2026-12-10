@@ -1,6 +1,8 @@
 <UserControl x:Class="Attendance_System.Views.EnrollmentView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="clr-namespace:Attendance_System.Helpers"
+             xmlns:views="clr-namespace:Attendance_System.Views">
 
     <Grid>
         <Grid.RowDefinitions>
@@ -14,21 +16,23 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Text="Staffs" Style="{StaticResource PageTitleStyle}"/>
-               
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Staff" Style="{StaticResource PageTitleStyle}"/>
+                <h:SoftBorder x:Name="CountChip" Style="{StaticResource CountChipStyle}" Visibility="Collapsed">
+                    <TextBlock x:Name="TxtCount" Style="{StaticResource CountChipTextStyle}" Text="0"/>
+                </h:SoftBorder>
             </StackPanel>
             <Button Grid.Column="1" Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center"
-                    Click="EnrollButton_Click">
+                    Click="EnrollButton_Click" AutomationProperties.Name="Enroll staff">
                 <StackPanel Orientation="Horizontal">
-                    <Path Width="11" Height="11" Stretch="Uniform" Stroke="White" StrokeThickness="2"
+                    <Path Width="11" Height="11" Stretch="Uniform" Stroke="{DynamicResource OnPrimaryBrush}" StrokeThickness="2"
                           StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 5 0 V 10 M 0 5 H 10"/>
                     <TextBlock Text="Enroll staff" Margin="8,0,0,0"/>
                 </StackPanel>
             </Button>
         </Grid>
 
-        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0">
+        <h:SoftBorder Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -40,90 +44,81 @@
                 <Grid Grid.Row="0" Margin="24,20,24,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="240"/>
                         <ColumnDefinition Width="12"/>
                         <ColumnDefinition Width="220"/>
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="All staff" Style="{StaticResource SectionTitleStyle}"/>
-                        <Border Style="{StaticResource CountChipStyle}">
-                            <TextBlock x:Name="TxtCount" Style="{StaticResource CountChipTextStyle}" Text="0"/>
-                        </Border>
-                    </StackPanel>
-
-                    <TextBox x:Name="TxtSearch" Grid.Column="1" Style="{StaticResource SearchBoxStyle}"
+                    <TextBox x:Name="TxtSearch" Grid.Column="0" Style="{StaticResource SearchBoxStyle}"
                              Tag="Search name, email, RFID…" TextChanged="Search_TextChanged"
                              AutomationProperties.Name="Search staff"/>
 
-                    <ComboBox x:Name="CmbProgramFilter" Grid.Column="3" Style="{StaticResource ModernComboBoxStyle}"
+                    <ComboBox x:Name="CmbProgramFilter" Grid.Column="2" Style="{StaticResource ModernComboBoxStyle}"
                               SelectionChanged="ProgramFilter_SelectionChanged" AutomationProperties.Name="Filter by program"/>
                 </Grid>
 
-                <DataGrid x:Name="StaffGrid" Grid.Row="1" Style="{StaticResource ModernDataGridStyle}"
-                          MouseDoubleClick="StaffGrid_MouseDoubleClick" KeyDown="StaffGrid_KeyDown">
-                    <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="NAME" Width="2.2*" SortMemberPath="LastName">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <ContentControl Style="{StaticResource AvatarStyle}" Content="{Binding FullName}"/>
-                                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Email}" FontSize="{StaticResource FontSizeSmall}"
-                                                       Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="PROGRAM" Binding="{Binding Program}" Width="1.5*"/>
-                        <DataGridTextColumn Header="POSITION" Binding="{Binding PositionRole}" Width="1.25*"/>
-                        <DataGridTemplateColumn Header="SHIFT" Width="0.9*">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding ShiftDisplay}" Foreground="{StaticResource TextSecondaryBrush}"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="RFID UID" Binding="{Binding RfidUid}" Width="0.9*" FontFamily="Consolas"/>
-                        <DataGridTemplateColumn Header="ACTIONS" Width="120" CanUserResize="False">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Style="{StaticResource RowActionButtonStyle}" Click="EditRow_Click"
-                                                ToolTip="Edit" AutomationProperties.Name="Edit staff">
-                                            <!-- pencil -->
-                                            <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.6"
-                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                  Data="M 11 1.5 L 14.5 5 L 5 14.5 H 1.5 V 11 Z M 9 3.5 L 12.5 7"/>
-                                        </Button>
-                                        <Button Style="{StaticResource RowDangerButtonStyle}" Click="RemoveRow_Click" Margin="8,0,0,0"
-                                                ToolTip="Remove" AutomationProperties.Name="Remove staff">
-                                            <!-- trash -->
-                                            <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.6"
-                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                  Data="M 1 3.5 H 15 M 5.5 3.5 V 1.5 H 10.5 V 3.5 M 3 3.5 L 4 15 H 12 L 13 3.5 M 6.5 6.5 V 12 M 9.5 6.5 V 12"/>
-                                        </Button>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                    </DataGrid.Columns>
-                </DataGrid>
+                <h:SoftBorder Grid.Row="1" Style="{StaticResource WellStyle}" Margin="20,4,20,4">
+                    <Grid>
+                        <DataGrid x:Name="StaffGrid" Style="{StaticResource ModernDataGridStyle}"
+                                  MouseDoubleClick="StaffGrid_MouseDoubleClick" KeyDown="StaffGrid_KeyDown">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="NAME" Width="2.2*" SortMemberPath="LastName">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ContentControl Style="{StaticResource AvatarStyle}" Content="{Binding FullName}"/>
+                                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Email}" FontSize="{StaticResource FontSizeSmall}"
+                                                               Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="PROGRAM" Binding="{Binding Program}" Width="1.5*"/>
+                                <DataGridTextColumn Header="POSITION" Binding="{Binding PositionRole}" Width="1.25*"/>
+                                <DataGridTemplateColumn Header="SHIFT" Width="0.9*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding ShiftDisplay}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="RFID UID" Binding="{Binding RfidUid}" Width="0.9*" FontFamily="Consolas"/>
+                                <DataGridTemplateColumn Header="ACTIONS" Width="120" CanUserResize="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource RowActionButtonStyle}" Click="EditRow_Click"
+                                                        ToolTip="Edit" AutomationProperties.Name="Edit staff">
+                                                    <!-- pencil -->
+                                                    <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.6"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          Data="M 11 1.5 L 14.5 5 L 5 14.5 H 1.5 V 11 Z M 9 3.5 L 12.5 7"/>
+                                                </Button>
+                                                <Button Style="{StaticResource RowDangerButtonStyle}" Click="RemoveRow_Click" Margin="8,0,0,0"
+                                                        ToolTip="Remove" AutomationProperties.Name="Remove staff">
+                                                    <!-- trash -->
+                                                    <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.6"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          Data="M 1 3.5 H 15 M 5.5 3.5 V 1.5 H 10.5 V 3.5 M 3 3.5 L 4 15 H 12 L 13 3.5 M 6.5 6.5 V 12 M 9.5 6.5 V 12"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
 
-                <StackPanel x:Name="EmptyState" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,40,0,0"
-                            Visibility="{Binding HasItems, ElementName=StaffGrid, Converter={StaticResource InverseBoolToVisibility}}">
-                    <TextBlock x:Name="TxtEmptyTitle" Text="No staff enrolled yet" Style="{StaticResource SectionTitleStyle}" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="TxtEmptyHelp" Text="Select Enroll staff to register someone and link their RFID card."
-                               Style="{StaticResource HelpTextStyle}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
-                </StackPanel>
+                        <views:GridStatePanel x:Name="State"/>
+                    </Grid>
+                </h:SoftBorder>
 
                 <TextBlock x:Name="StatusText" Grid.Row="2" Margin="24,12,24,16" TextWrapping="Wrap"
-                           FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource TextSecondaryBrush}"/>
+                           FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextSecondaryBrush}"/>
             </Grid>
-        </Border>
+        </h:SoftBorder>
     </Grid>
 </UserControl>

@@ -11,29 +11,53 @@ namespace Attendance_System.Views
     {
         public string[] RoleOptions => UserRoles.All;
 
+        private readonly string _roleHelp;
+
         public UsersView()
         {
             InitializeComponent();
+            _roleHelp = StatusText.Text;
+            State.Retry += async (s, e) => await LoadUsersAsync();
             Loaded += async (s, e) => await LoadUsersAsync();
         }
 
         private async Task LoadUsersAsync()
         {
+            // A refresh keeps the current rows on screen until new ones arrive,
+            // so a failed refresh doesn't throw away unsaved edits.
+            bool hasRows = UsersGrid.HasItems;
             BtnRefresh.IsEnabled = false;
-            LoadingText.Visibility = Visibility.Visible;
+            StatusText.Text = hasRows ? "Refreshing…" : _roleHelp;
+            StatusText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            if (!hasRows) State.ShowLoading("Loading users…");
+
             try
             {
-                UsersGrid.ItemsSource = await SupabaseService.Instance.GetProfilesAsync();
+                var users = await SupabaseService.Instance.GetProfilesAsync();
+                UsersGrid.ItemsSource = users;
+                CountChip.Visibility = Visibility.Visible;
+                StatusText.Text = _roleHelp;
+                if (users.Count == 0)
+                    State.ShowMessage("No users", "Accounts added in Supabase get a profile automatically.");
+                else
+                    State.Hide();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Couldn't load users:\n{ex.Message}", "Error",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                if (hasRows)
+                {
+                    StatusText.Text = $"Couldn't refresh, so this is the last loaded list: {ex.Message}";
+                    StatusText.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
+                }
+                else
+                {
+                    StatusText.Text = _roleHelp;
+                    State.ShowError("Couldn't load users", ex.Message);
+                }
             }
             finally
             {
                 BtnRefresh.IsEnabled = true;
-                LoadingText.Visibility = Visibility.Collapsed;
             }
         }
 

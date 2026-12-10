@@ -25,6 +25,10 @@ namespace Attendance_System.Views
         public StaffEditWindow(StaffRecord? staff, IReadOnlyCollection<StaffRecord> existing)
         {
             InitializeComponent();
+            // Never taller than the screen, and pulled back up if switching to a
+            // custom shift grows the dialog past the taskbar.
+            MaxHeight = SystemParameters.WorkArea.Height;
+            SizeChanged += (s, e) => KeepOnScreen();
             _original = staff;
             _existing = existing;
 
@@ -70,6 +74,13 @@ namespace Attendance_System.Views
                 TxtFirstName.Focus();
                 await LoadDefaultShiftAsync();
             };
+        }
+
+        private void KeepOnScreen()
+        {
+            var area = SystemParameters.WorkArea;
+            if (Top + ActualHeight > area.Bottom)
+                Top = Math.Max(area.Top, area.Bottom - ActualHeight);
         }
 
         private async Task LoadDefaultShiftAsync()

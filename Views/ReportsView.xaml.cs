@@ -12,12 +12,15 @@ namespace Attendance_System.Views
     public partial class ReportsView : UserControl
     {
         private List<DtrEntry> _currentReport = new();
+        private bool _generating;
 
         public ReportsView()
         {
             InitializeComponent();
             DateFrom.SelectedDate = DateTime.Today.AddDays(-7);
             DateTo.SelectedDate = DateTime.Today;
+            State.Retry += (s, e) => GenerateButton_Click(s!, new RoutedEventArgs());
+            State.ShowMessage("No report generated", "Choose a date range and select Generate DTR.");
         }
 
         private void TxtStaffFilter_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -27,6 +30,8 @@ namespace Attendance_System.Views
 
         private async void GenerateButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_generating) return;   // Enter can fire while a report is still loading
+
             if (DateFrom.SelectedDate is null || DateTo.SelectedDate is null)
             {
                 MessageBox.Show("Please select both a start and end date.", "Missing Dates",
@@ -38,25 +43,52 @@ namespace Attendance_System.Views
             var to = DateTo.SelectedDate.Value.Date;
             string staffFilter = TxtStaffFilter.Text.Trim();
 
-            List<AttendanceRecord> logs;
+            _generating = true;
+            BtnGenerate.IsEnabled = false;
+            BtnExport.IsEnabled = false;
+            _currentReport = new();
+            DtrGrid.ItemsSource = null;
+            CountChip.Visibility = Visibility.Collapsed;
+            State.ShowLoading("Generating report…");
+
             try
             {
-                logs = await SupabaseService.Instance.GetAttendanceEventsAsync(from, to, staffFilter);
+                var logs = await SupabaseService.Instance.GetAttendanceEventsAsync(from, to, staffFilter);
+                _currentReport = BuildReport(logs, from, to);
+
+                DtrGrid.ItemsSource = _currentReport;
+                CountChip.Visibility = Visibility.Visible;
+                BtnExport.IsEnabled = _currentReport.Count > 0;
+
+                if (_currentReport.Count == 0)
+                    State.ShowMessage("No attendance in this range", "Try a wider date range or a different staff name.");
+                else
+                    State.Hide();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to load attendance data:\n{ex.Message}", "Error",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
-                return;
+                State.ShowError("Couldn't generate the report", ex.Message);
             }
+            finally
+            {
+                _generating = false;
+                BtnGenerate.IsEnabled = true;
+            }
+        }
 
-            var grouped = new Dictionary<(string, DateTime), DtrEntry>();
+        /// <summary>
+        /// One row per staff member per day. Rows are keyed on the staff ID, never
+        /// the name, so two people who share a name keep separate records.
+        /// </summary>
+        private static List<DtrEntry> BuildReport(List<AttendanceRecord> logs, DateTime from, DateTime to)
+        {
+            var grouped = new Dictionary<(Guid, DateTime), DtrEntry>();
             foreach (var log in logs.OrderBy(l => l.Date).ThenBy(l => l.Time))
             {
-                var key = (log.StaffName, log.Date.Date);
+                var key = (log.StaffId, log.Date.Date);
                 if (!grouped.TryGetValue(key, out var entry))
                 {
-                    entry = new DtrEntry { StaffName = log.StaffName, Date = log.Date.Date };
+                    entry = new DtrEntry { StaffId = log.StaffId, StaffName = log.StaffName, Date = log.Date.Date };
                     grouped[key] = entry;
                 }
 
@@ -95,13 +127,11 @@ namespace Attendance_System.Views
                 }
             }
 
-            _currentReport = grouped.Values
+            return grouped.Values
                 .OrderBy(x => x.StaffName)
+                .ThenBy(x => x.StaffId)
                 .ThenBy(x => x.Date)
                 .ToList();
-
-            DtrGrid.ItemsSource = _currentReport;
-            BtnExport.IsEnabled = _currentReport.Count > 0;
         }
 
         /// <summary>
@@ -112,24 +142,25 @@ namespace Attendance_System.Views
         /// not working on a rest day is not an absence.
         /// </summary>
         private static void AddNoShowDays(
-            Dictionary<(string, DateTime), DtrEntry> grouped,
+            Dictionary<(Guid, DateTime), DtrEntry> grouped,
             List<AttendanceRecord> logs, DateTime from, DateTime to)
         {
-            var staffNames = logs.Select(l => l.StaffName).Distinct().ToList();
+            var staff = logs.DistinctBy(l => l.StaffId).ToList();
             // Never mark today absent — the workday is still running.
             var lastDay = to > DateTime.Today ? DateTime.Today : to;
 
-            foreach (var name in staffNames)
+            foreach (var person in staff)
             {
                 for (var day = from.Date; day < lastDay.Date.AddDays(1); day = day.AddDays(1))
                 {
                     if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
                     if (day >= DateTime.Today) continue;
-                    if (grouped.ContainsKey((name, day))) continue;
+                    if (grouped.ContainsKey((person.StaffId, day))) continue;
 
-                    grouped[(name, day)] = new DtrEntry
+                    grouped[(person.StaffId, day)] = new DtrEntry
                     {
-                        StaffName = name,
+                        StaffId = person.StaffId,
+                        StaffName = person.StaffName,
                         Date = day,
                         IsAbsent = true,
                     };
